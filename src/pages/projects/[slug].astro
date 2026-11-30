@@ -102,10 +102,13 @@ const { Content } = await render(project);
   .demo {
     margin: 28px 0 8px;
   }
+  /* Each video keeps its own shape (landscape or portrait), centred and capped in height. */
   .video {
     display: block;
-    width: 100%;
-    aspect-ratio: 16 / 10;
+    width: auto;
+    max-width: 100%;
+    max-height: 72vh;
+    margin: 0 auto;
     border-radius: var(--radius);
     border: 1px solid var(--line);
     background: var(--stage);

@@ -3,11 +3,12 @@
 
     python3 scripts/render_previews.py
 
-Each clip is drawn from a recording already in public/, never from new
-simulation: P1 replays the /plan_path answers in public/data/p1-astar.json,
-P2 the /joint_states in public/data/p2-pendularm.json (its forward kinematics
-only turns joint angles into link positions, as the page does), and P3 is cut
-from public/videos/p3-rickroll.mp4. Needs Pillow and ffmpeg.
+Each clip comes from footage or a recording already in public/, never from
+new simulation. P1 and P4 are cut from the real-robot videos (the MBot and the
+RX200 arm), P3 from public/videos/p3-rickroll.mp4, and P2 replays the
+/joint_states in public/data/p2-pendularm.json (its forward kinematics only
+turns joint angles into link positions, as the page does). Needs Pillow and
+ffmpeg.
 
 Output: public/previews/<project>.mp4 (800 x 500, silent H.264) and a .jpg
 poster frame for each.
@@ -75,38 +76,30 @@ def label(draw: ImageDraw.ImageDraw, text: str) -> None:
     draw.text((18 * SS, 14 * SS), text, fill=TEXT, font=font(17 * SS))
 
 
+def cut(name: str, src: str, graph: str, start: float = 0.0, poster: float = 3.0) -> None:
+    """Cut a silent 800 x 500 clip (and a poster frame) from a video in public/videos/."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    source = str(ROOT / "public" / "videos" / src)
+    encode = ["-an", "-c:v", "libx264", "-preset", "slow", "-crf", "27", "-pix_fmt", "yuv420p",
+              "-movflags", "+faststart"]
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start), "-i", source, "-filter_complex", graph,
+                    *encode, str(OUT / f"{name}.mp4")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start + poster), "-i", source, "-frames:v", "1",
+                    "-filter_complex", graph, "-q:v", "4", str(OUT / f"{name}.jpg")], check=True)
+    size = (OUT / f"{name}.mp4").stat().st_size
+    print(f"{name}: cut from {src}, {size / 1e3:.0f} kB")
+
+
 def p1() -> None:
-    maps = {m["name"]: m for m in json.loads((DATA / "p1-astar.json").read_text())["maps"]}
-    enc = Encoder("p1-astar", poster_at=int(3.5 * FPS))
-    for name in ("Maze", "Field"):
-        m = maps[name]
-        w, h = m["width"], m["height"]
-        cell = min((W - 40) * SS / w, (H - 60) * SS / h)
-        x0 = (W * SS - cell * w) / 2
-        y0 = (H * SS - cell * h) / 2 + 12 * SS
-        base = Image.new("RGB", (W * SS, H * SS), STAGE)
-        draw = ImageDraw.Draw(base)
-        for y in range(h):
-            for x in range(w):
-                if m["cells"][y * w + x] == "1":
-                    top = y0 + (h - 1 - y) * cell  # row 0 is the bottom of the map
-                    draw.rectangle([x0 + x * cell, top, x0 + (x + 1) * cell - 1, top + cell - 1], fill=(96, 105, 120))
-        label(draw, f"{name}: {len(m['path']) - 1} moves, planned by my runtime")
-        center = lambda c: (x0 + (c[0] + 0.5) * cell, y0 + (h - 1 - c[1] + 0.5) * cell)  # noqa: E731
-        points = [center(c) for c in m["path"]]
-        draw_frames, hold = int(2.4 * FPS), int(1.6 * FPS)
-        for i in range(draw_frames + hold):
-            frame = base.copy()
-            d = ImageDraw.Draw(frame)
-            k = min(1.0, i / draw_frames)
-            k = k * k * (3 - 2 * k)  # ease in and out
-            shown = points[: max(2, math.ceil(k * len(points)))]
-            d.line(shown, fill=MAIZE, width=max(3, int(cell * 0.38)), joint="curve")
-            r = max(4 * SS, cell * 0.42)
-            for (cx, cy), color in ((points[0], GREEN), (points[-1], RED)):
-                d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=color)
-            enc.add(frame)
-    enc.close()
+    # The robot footage after the navigator intro; crop from the left so the map inset stays in frame.
+    cut("p1-astar", "mbot-astar.mp4", f"crop=ih*16/10:ih:0:0,scale={W}:{H}", start=5.5, poster=4.0)
+
+
+def p4() -> None:
+    # Portrait footage after the panel intro: the whole frame over a blurred, filled copy of itself.
+    graph = (f"split[a][b];[a]scale={W}:-2,crop={W}:{H},boxblur=20[bg];"
+             f"[b]scale=-2:{H}[fg];[bg][fg]overlay=(W-w)/2:0")
+    cut("p4-ik", "rx200-arm.mp4", graph, start=2.5, poster=5.5)
 
 
 def p2() -> None:
@@ -173,19 +166,11 @@ def p2() -> None:
 
 
 def p3() -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
-    src = ROOT / "public" / "videos" / "p3-rickroll.mp4"
-    crop = f"crop=ih*16/10:ih,scale={W}:{H}"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-an", "-vf", crop, "-c:v", "libx264",
-                    "-preset", "slow", "-crf", "27", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-                    str(OUT / "p3-forward-kinematics.mp4")], check=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "4", "-i", str(src), "-frames:v", "1", "-vf", crop,
-                    "-q:v", "4", str(OUT / "p3-forward-kinematics.jpg")], check=True)
-    size = (OUT / "p3-forward-kinematics.mp4").stat().st_size
-    print(f"p3-forward-kinematics: cut from the P3 video, {size / 1e3:.0f} kB")
+    cut("p3-forward-kinematics", "p3-rickroll.mp4", f"crop=ih*16/10:ih,scale={W}:{H}", poster=4.0)
 
 
 if __name__ == "__main__":
     p1()
     p2()
     p3()
+    p4()

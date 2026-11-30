@@ -38,9 +38,14 @@ One Markdown file in `src/content/projects/`. The schema is in `src/content.conf
 
 The home page lists only `published` projects, featured first, one row each with a short looping
 preview. Set `preview` to a silent MP4 in `public/` with a `.jpg` poster of the same name beside
-it. `npm run assets:previews` (`scripts/render_previews.py`, needs Pillow and ffmpeg) renders
-800 × 500 clips for P1–P3 from the recordings already in `public/`. Add a function there for
+it. `npm run assets:previews` (`scripts/render_previews.py`, needs Pillow and ffmpeg) makes
+800 × 500 clips from what is already in `public/`: P1 and P4 are cut from the real-robot videos,
+P3 from its choreography video, and P2 is drawn from its recording. Add a function there for
 each new project.
+
+Videos go in `public/videos/` as silent H.264 with `+faststart`, about 720p and a few MB at most;
+originals stay out of the repo. A project page shows one video above its demo (`video`,
+`videoCaption`), at the video's own aspect ratio.
 
 Set `courseProject` to list it on the AutoRob page. Set `demo` to embed an interactive block
 above the write-up (`p1-astar`, `p2-pendularm` and `p3-rickroll` exist; add new ones to the enum in

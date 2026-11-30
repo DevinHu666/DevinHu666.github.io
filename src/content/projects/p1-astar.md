@@ -8,6 +8,8 @@ course: "ROB 380 · Project 1"
 courseProject: 1
 tags: ["A*", "pub/sub", "TCP/JSON", "concurrency", "Python", "Rust"]
 date: "2026-09"
+video: "videos/mbot-astar.mp4"
+videoCaption: "An extension beyond the assignment: a real MBot Omni follows a path from my Project 1 A* planner, sent over MBot Bridge. The video opens on my web navigator, with the robot's SLAM map, the inflated walls and the planned path in blue, then cuts to the robot driving that path through the lab maze, with the navigator's map in the corner. The robot's IP address is blurred."
 demo: "p1-astar"
 highlights:
   - "1000 × 1000 open grid: 1,000,000 → 1,999 frontier pops after the tie-break fix"
@@ -48,6 +50,10 @@ The autograder also caught a protocol gap: any client could publish to any topic
 ## Twice: Python, then Rust
 
 I then wrote the whole system again in Rust, with no third-party crates because the grader builds offline. That meant a hand-written JSON parser and serializer, a bus behind one mutex that is never held while a message is delivered, and the same per-connection reader and writer threads. The Python version served as the behavioural reference. The Rust suite has 81 tests, unit tests per module plus black-box tests over TCP. Even a debug build answers the 1000 × 1000 open-grid case in 0.15 s, counting the time to send the 4 MB map and the round trip of the plan.
+
+## On a real robot
+
+Beyond the assignment, I pointed the same planner at a real MBot Omni. A small client talks to the robot's MBot Bridge over a websocket. It reads the SLAM map and the robot's pose, turns the map's cells into free, unknown and occupied, and grows the walls by the robot's radius. Then it plans with this project's grid map and A*, with the frontier still ordered by the graded `/heap_sort` handler. It shortens the route along lines of sight, checks every waypoint against the map, and sends the path to the robot's controller. A web navigator wraps this: click the map to plan, then press Go, or STOP to halt. Before going to the lab, I rehearsed against a fake MBot Bridge server, which the tests also use end to end. The video above shows the result on the real robot.
 
 ## How I checked it
 
